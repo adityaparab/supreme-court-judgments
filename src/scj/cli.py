@@ -72,9 +72,32 @@ def _placeholder(issue: int) -> None:
 
 
 @corpus_app.command("profile")
-def corpus_profile() -> None:
-    """Profile the corpus: era split, text layers, headnote prevalence (issue #3)."""
-    _placeholder(3)
+def corpus_profile(
+    corpus_dir: Annotated[
+        Path | None, typer.Option(help="Corpus root (default: SCJ_CORPUS_DIR).")
+    ] = None,
+    output_dir: Annotated[Path, typer.Option(help="Report output directory.")] = Path("reports"),
+    workers: Annotated[int | None, typer.Option(help="Worker processes (default: CPUs).")] = None,
+) -> None:
+    """Profile the corpus: era split, text layers, headnote prevalence, duplicates."""
+    from rich.progress import Progress
+
+    from scj.corpus import profile_corpus, scan_corpus, write_reports
+    from scj.settings import Settings
+
+    root = corpus_dir if corpus_dir is not None else Settings().corpus_dir
+    if not root.is_dir():
+        typer.echo(f"Corpus directory not found: {root}", err=True)
+        raise typer.Exit(code=1)
+
+    jobs = scan_corpus(root)
+    with Progress() as progress:
+        task = progress.add_task("Profiling", total=len(jobs))
+        records = profile_corpus(
+            root, workers=workers, progress=lambda: progress.advance(task), jobs=jobs
+        )
+    json_path, md_path = write_reports(records, root, output_dir)
+    typer.echo(f"Profiled {len(records):,} PDFs -> {md_path} + {json_path}")
 
 
 @db_app.command("migrate")

@@ -23,9 +23,9 @@ def test_version():
 
 
 def test_placeholders_exit_with_code_2():
-    result = runner.invoke(app, ["corpus", "profile"])
+    result = runner.invoke(app, ["db", "migrate"])
     assert result.exit_code == 2
-    assert "issue #3" in result.output
+    assert "issue #4" in result.output
 
 
 def test_validate_golden_ok(tmp_path):
