@@ -100,16 +100,45 @@ def corpus_profile(
     typer.echo(f"Profiled {len(records):,} PDFs -> {md_path} + {json_path}")
 
 
+def _open_store(db: Path | None, *, must_exist: bool):
+    from scj.settings import Settings
+    from scj.store import Store
+
+    path = db if db is not None else Settings().db_path
+    if must_exist and not path.exists():
+        typer.echo(f"No database at {path} — run `scj db migrate` first.", err=True)
+        raise typer.Exit(code=1)
+    return Store(path)
+
+
+DbOption = Annotated[
+    Path | None, typer.Option("--db", help="DB path (default: SCJ_DATA_DIR/scj.db).")
+]
+
+
 @db_app.command("migrate")
-def db_migrate() -> None:
-    """Create/upgrade the document store schema (issue #4)."""
-    _placeholder(4)
+def db_migrate(db: DbOption = None) -> None:
+    """Create/upgrade the document store schema."""
+    with _open_store(db, must_exist=False) as store:
+        applied = store.migrate()
+        typer.echo(f"Applied: {', '.join(applied)}" if applied else "Already up to date.")
+        typer.echo(f"DB: {store.db_path}")
 
 
 @db_app.command("stats")
-def db_stats() -> None:
-    """Row counts per table (issue #4)."""
-    _placeholder(4)
+def db_stats(db: DbOption = None) -> None:
+    """Row counts per table."""
+    with _open_store(db, must_exist=True) as store:
+        for name, count in store.stats().items():
+            typer.echo(f"{name}: {count:,}")
+
+
+@db_app.command("rebuild-fts")
+def db_rebuild_fts(db: DbOption = None) -> None:
+    """Rebuild the contentless FTS index from the active text versions."""
+    with _open_store(db, must_exist=True) as store:
+        count = store.rebuild_fts()
+        typer.echo(f"FTS index rebuilt over {count:,} active texts.")
 
 
 @ingest_app.command("extract")
