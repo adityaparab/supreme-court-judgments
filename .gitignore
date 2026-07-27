@@ -9,3 +9,10 @@ wheels/
 # Virtual environments
 .venv
 .env
+# Project data (SQLite store, caches)
+data/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.coverage

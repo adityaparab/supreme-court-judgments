@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/adityaparab/supreme-court-judgments/blob/main/evals/golden/schema.json",
+  "title": "SCJ golden eval item",
+  "description": "One line of a golden-set JSONL file. Provenance is a LIST of sources: tier-2 doctrinal-evolution questions span multiple judgments, and this schema ships to Hugging Face later, so multi-doc support exists from day one. span_text + text_sha256 + extraction_run_id anchor a span to a specific extracted text version so re-extraction can never silently invalidate an item (see ADR-0002).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "tier",
+    "question",
+    "answer",
+    "answerable",
+    "question_type",
+    "sources",
+    "created_by",
+    "reviewed"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "tier": {
+      "type": "integer",
+      "enum": [1, 2, 3]
+    },
+    "question": {
+      "type": "string",
+      "minLength": 10
+    },
+    "answer": {
+      "type": "string"
+    },
+    "answerable": {
+      "type": "boolean"
+    },
+    "question_type": {
+      "enum": [
+        "factual_holding",
+        "party_outcome",
+        "bench_composition",
+        "doctrine_statement",
+        "case_lookup",
+        "doctrinal_evolution",
+        "unanswerable"
+      ]
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "expected_behavior": {
+      "enum": ["abstain"]
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 5
+      }
+    },
+    "created_by": {
+      "enum": ["human", "llm"]
+    },
+    "reviewed": {
+      "type": "boolean"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "answerable": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "answer": {
+            "minLength": 1
+          },
+          "sources": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "answerable": {
+            "const": false
+          }
+        }
+      },
+      "then": {
+        "required": ["expected_behavior"]
+      }
+    }
+  ],
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["doc"],
+      "properties": {
+        "doc": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Corpus-relative PDF path, e.g. 1973/Kesavananda_..._1.PDF"
+        },
+        "span": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "integer",
+              "minimum": 1
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "[start, end) char offsets into the extracted text version identified below"
+        },
+        "span_text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Literal text of the span — enables mechanical re-anchoring after re-extraction"
+        },
+        "extraction_run_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the extracted full text the span indexes into; harness fails loudly on mismatch"
+        }
+      }
+    }
+  }
+}
