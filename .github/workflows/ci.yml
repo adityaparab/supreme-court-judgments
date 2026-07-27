@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "phase-*/**"
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Format check
+        run: uv run ruff format --check .
+
+      - name: Tests (includes golden-schema validator suite)
+        run: uv run pytest
+
+      - name: Validate golden datasets
+        run: |
+          shopt -s nullglob
+          files=(evals/golden/*.jsonl)
+          if [ ${#files[@]} -gt 0 ]; then
+            uv run scj eval validate-golden "${files[@]}"
+          else
+            echo "No golden .jsonl files yet (they land with issues #10-#12)."
+          fi
