@@ -1,5 +1,7 @@
 # supreme-court-judgments
 
+[![CI](https://github.com/adityaparab/supreme-court-judgments/actions/workflows/ci.yml/badge.svg)](https://github.com/adityaparab/supreme-court-judgments/actions/workflows/ci.yml)
+
 **An eval-first RAG system over 26,688 Supreme Court of India judgments (1950–2025), built and
 measured in public.**
 
