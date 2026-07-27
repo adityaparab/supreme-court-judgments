@@ -23,9 +23,27 @@ def test_version():
 
 
 def test_placeholders_exit_with_code_2():
-    result = runner.invoke(app, ["db", "migrate"])
+    result = runner.invoke(app, ["ingest", "extract"])
     assert result.exit_code == 2
-    assert "issue #4" in result.output
+    assert "issue #6" in result.output
+
+
+def test_db_migrate_and_stats(tmp_path):
+    db = str(tmp_path / "scj.db")
+    result = runner.invoke(app, ["db", "migrate", "--db", db])
+    assert result.exit_code == 0
+    assert "0001_init.sql" in result.output
+    result = runner.invoke(app, ["db", "migrate", "--db", db])
+    assert "up to date" in result.output
+    result = runner.invoke(app, ["db", "stats", "--db", db])
+    assert result.exit_code == 0
+    assert "documents: 0" in result.output
+
+
+def test_db_stats_without_db_is_clean_error(tmp_path):
+    result = runner.invoke(app, ["db", "stats", "--db", str(tmp_path / "missing.db")])
+    assert result.exit_code == 1
+    assert "migrate" in result.output
 
 
 def test_validate_golden_ok(tmp_path):

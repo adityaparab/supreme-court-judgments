@@ -8,14 +8,14 @@ re-runs are diffable: records sorted by path, no timestamps in artifacts.
 
 import hashlib
 import json
-import multiprocessing
 import re
 import statistics
 from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import pymupdf
+
+from scj.batch import parallel_map
 
 # A page with fewer extractable characters is treated as image-only. Old scanned
 # judgments occasionally carry OCR cruft; 100 chars separates that from real text.
@@ -129,16 +129,7 @@ def profile_corpus(
     """Profile every PDF in the corpus. Returns records sorted by path."""
     if jobs is None:
         jobs = scan_corpus(corpus_dir)
-    records = []
-    # spawn, not fork: MuPDF is not fork-safe once the parent process has touched it.
-    # No max_tasks_per_child: combined with tens of thousands of queued tasks it
-    # deadlocks the executor's management thread on CPython 3.11.
-    ctx = multiprocessing.get_context("spawn")
-    with ProcessPoolExecutor(max_workers=workers, mp_context=ctx) as pool:
-        for record in pool.map(profile_pdf, jobs, chunksize=64):
-            records.append(record)
-            if progress is not None:
-                progress()
+    records = list(parallel_map(profile_pdf, jobs, workers=workers, progress=progress))
     return sorted(records, key=lambda r: r["path"])
 
 
